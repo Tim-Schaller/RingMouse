@@ -7,7 +7,10 @@ using static RingMouse.Core.Localization.Lang;
 
 namespace RingMouse.App.Settings;
 
-/// <summary>Standard-Tastenbelegung (CID → Aktion). Die Tastenliste kommt per 0x1B04 von den verbundenen Geräten.</summary>
+/// <summary>
+/// Standard-Tastenbelegung (CID → Aktion) plus Zweitbelegung "Doppelklick + Halten". Die Tastenliste kommt per 0x1B04 von den
+/// verbundenen Geräten; Mitte/Zurück/Vor stehen immer drin (Geste per Hook mit jeder Maus).
+/// </summary>
 internal sealed class ButtonsPage : UserControl
 {
     private readonly SettingsContext _ctx;
@@ -77,26 +80,38 @@ internal sealed class ButtonsPage : UserControl
         _controls = _ctx.KnownControls();
         var keep = select ?? _selected ?? DefaultSelection();
         _list.Items.Clear();
-        foreach (var c in _controls) _list.Items.Add(ItemText(c, BindingOf(c.Cid)));
+        foreach (var c in _controls) _list.Items.Add(ItemText(c));
         var index = keep is { } k ? _controls.ToList().FindIndex(c => c.Cid == k) : -1;
         _list.SelectedIndex = index >= 0 ? index : _controls.Count > 0 ? 0 : -1;
     }
 
-    /// <summary>Ring-Taste, sonst die erste belegte Taste, sonst die erste umleitbare Sondertaste.</summary>
+    /// <summary>Ring-Taste, sonst die erste belegte Taste, sonst die erste umleitbare Sondertaste, sonst die Mitteltaste.</summary>
     private ushort? DefaultSelection()
     {
-        var bound = _controls.Where(c => BindingOf(c.Cid) is not null).ToList();
+        var bound = _controls.Where(c => BindingOf(c.Cid) is not null || GestureOf(c.Cid) is not null).ToList();
         return bound.FirstOrDefault(c => BindingOf(c.Cid) is OpenRingAction)?.Cid
                ?? bound.FirstOrDefault()?.Cid
-               ?? _controls.FirstOrDefault(c => c.Divertable && !c.Virtual && ControlIds.GetStandardMouseButton(c.Cid) == StandardMouseButton.None)?.Cid;
+               ?? _controls.FirstOrDefault(c => c.Divertable && !c.Virtual && ControlIds.GetStandardMouseButton(c.Cid) == StandardMouseButton.None)?.Cid
+               ?? _controls.FirstOrDefault(c => c.AnyMouse)?.Cid;
     }
 
-    private ActionDefinition? BindingOf(ushort cid) =>
-        _ctx.Config.Buttons.FirstOrDefault(kv => ControlIds.TryParse(kv.Key, out var id) && id == cid).Value;
+    private ActionDefinition? BindingOf(ushort cid) => Find(_ctx.Config.Buttons, cid);
 
-    private static string ItemText(SettingsContext.KnownControl c, ActionDefinition? binding) =>
-        $"{ControlIds.Format(c.Cid)}  {c.Name}{(c.Divertable ? "" : L(" (not divertable)", " (nicht umleitbar)"))}{(c.Virtual ? L(" (virtual)", " (virtuell)") : "")} → " +
-        $"{binding?.Describe() ?? L("Native function", "Originalfunktion")}";
+    private ActionDefinition? GestureOf(ushort cid) => Find(_ctx.Config.DoubleClickHold, cid) is { } a and not NativeAction ? a : null;
+
+    private static ActionDefinition? Find(Dictionary<string, ActionDefinition> map, ushort cid) =>
+        map.FirstOrDefault(kv => ControlIds.TryParse(kv.Key, out var id) && id == cid).Value;
+
+    /// <summary>Nur über den Maus-Hook bekannt (keine verbundene Logitech-Maus meldet die Taste).</summary>
+    private static bool HookOnly(SettingsContext.KnownControl c) => c.AnyMouse && !c.Divertable;
+
+    private string ItemText(SettingsContext.KnownControl c)
+    {
+        var flags = HookOnly(c) ? L(" (any mouse)", " (jede Maus)")
+            : (c.Divertable ? "" : L(" (not divertable)", " (nicht umleitbar)")) + (c.Virtual ? L(" (virtual)", " (virtuell)") : "");
+        var text = $"{ControlIds.Format(c.Cid)}  {c.Name}{flags} → {BindingOf(c.Cid)?.Describe() ?? L("Native function", "Originalfunktion")}";
+        return GestureOf(c.Cid) is { } gesture ? $"{text}  ·  2× {gesture.Describe()}" : text;
+    }
 
     /// <summary>Nächste gedrückte Maustaste erkennen und auswählen; ein zweiter Klick bricht ab.</summary>
     private async Task CaptureAsync()
@@ -163,22 +178,48 @@ internal sealed class ButtonsPage : UserControl
         _editor.Children.Add(Form.Row(L("Device(s)", "Gerät(e)"), new TextBlock { Text = control.Devices }));
         _editor.Children.Add(Form.Row(L("Divertable", "Umleitbar"), new TextBlock
         {
-            Text = control.Divertable
-                ? (control.RawXY ? L("yes (with Raw-XY)", "ja (mit Raw-XY)") : L("yes", "ja"))
-                : L("no – standard buttons use the mouse hook fallback", "nein – bei Standardtasten greift der Maus-Hook-Fallback"),
+            Text = HookOnly(control)
+                ? L("no Logitech mouse reports it – only “double-click + hold” works here (via the mouse hook)",
+                    "keine Logitech-Maus meldet sie – hier wirkt nur „Doppelklick + Halten“ (per Maus-Hook)")
+                : control.Divertable
+                    ? (control.RawXY ? L("yes (with Raw-XY)", "ja (mit Raw-XY)") : L("yes", "ja"))
+                    : L("no – standard buttons use the mouse hook fallback", "nein – bei Standardtasten greift der Maus-Hook-Fallback"),
+            TextWrapping = TextWrapping.Wrap,
         }));
 
-        var key = _ctx.Config.Buttons.Keys.FirstOrDefault(k => ControlIds.TryParse(k, out var id) && id == cid) ?? ControlIds.Format(cid);
-        var editor = new ActionEditor(ActionContext.Button, _ctx.RingNames) { Action = _ctx.Config.Buttons.GetValueOrDefault(key) };
+        var single = BindingEditor(_ctx.Config.Buttons, cid, ActionContext.Button);
+        _editor.Children.Add(HookOnly(control)
+            ? Form.Group(L("Single click", "Einzelklick"), single,
+                Form.Hint(L("Only works with Logitech mice (HID++ diversion).", "Wirkt nur bei Logitech-Mäusen (HID++-Umleitung).")))
+            : Form.Group(L("Single click", "Einzelklick"), single));
+        _editor.Children.Add(Form.Group(L("Double-click + hold", "Doppelklick + Halten"), BindingEditor(_ctx.Config.DoubleClickHold, cid, ActionContext.DoubleClick),
+            Form.Hint(control.AnyMouse
+                ? L("The first click keeps its normal function, the second press (within the double-click time) triggers the action and " +
+                    "is not passed on. With “Open ring”: keep holding, choose a direction, release – or release right away and click a segment. " +
+                    "Works with any mouse.",
+                    "Der erste Klick behält seine normale Funktion, das zweite Drücken (innerhalb der Doppelklickzeit) löst die Aktion aus " +
+                    "und wird nicht weitergegeben. Bei „Ring öffnen“: gedrückt halten, Richtung wählen, loslassen – oder gleich loslassen " +
+                    "und ein Segment anklicken. Funktioniert mit jeder Maus.")
+                : L("The first click does the single-click function, the second press (within the double-click time) triggers this action. " +
+                    "Needs a single-click assignment so that the button is diverted.",
+                    "Der erste Klick macht die Einzelklick-Funktion, das zweite Drücken (innerhalb der Doppelklickzeit) löst diese Aktion aus. " +
+                    "Braucht eine Einzelklick-Belegung, damit die Taste umgeleitet wird."))));
+    }
+
+    /// <summary>Editor für einen Eintrag (CID → Aktion) in <paramref name="map"/>; "keine Belegung" entfernt den Eintrag.</summary>
+    private ActionEditor BindingEditor(Dictionary<string, ActionDefinition> map, ushort cid, ActionContext context)
+    {
+        var key = map.Keys.FirstOrDefault(k => ControlIds.TryParse(k, out var id) && id == cid) ?? ControlIds.Format(cid);
+        var editor = new ActionEditor(context, _ctx.RingNames) { Action = map.GetValueOrDefault(key) };
         editor.Changed += () =>
         {
-            if (editor.Action is { } action) _ctx.Config.Buttons[key] = action;
-            else _ctx.Config.Buttons.Remove(key);
+            if (editor.Action is { } action) map[key] = action;
+            else map.Remove(key);
             _ctx.MarkDirty();
             var index = _list.SelectedIndex;
-            _list.Items[index] = ItemText(_controls[index], editor.Action);
+            _list.Items[index] = ItemText(_controls[index]);
             _list.SelectedIndex = index;
         };
-        _editor.Children.Add(editor);
+        return editor;
     }
 }

@@ -9,10 +9,10 @@ public static class ConfigInspection
         public int Total => Launch + PowerShell;
     }
 
-    /// <summary>Alle Aktionen aus Tasten, Ringen und Profilen – Sequenzen rekursiv aufgelöst.</summary>
+    /// <summary>Alle Aktionen aus Tasten (auch Doppelklick + Halten), Ringen und Profilen – Sequenzen rekursiv aufgelöst.</summary>
     public static IEnumerable<ActionDefinition> EnumerateActions(RingMouseConfig config)
     {
-        foreach (var action in config.Buttons.Values)
+        foreach (var action in config.Buttons.Values.Concat(config.DoubleClickHold.Values))
             foreach (var flat in Flatten(action))
                 yield return flat;
 
@@ -23,7 +23,7 @@ public static class ConfigInspection
                         yield return flat;
 
         foreach (var profile in config.Profiles)
-            foreach (var action in profile.Buttons.Values)
+            foreach (var action in profile.Buttons.Values.Concat(profile.DoubleClickHold.Values))
                 foreach (var flat in Flatten(action))
                     yield return flat;
     }

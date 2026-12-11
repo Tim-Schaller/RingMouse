@@ -10,11 +10,13 @@ public sealed class ResolvedProfile
     private readonly RingMouseConfig _config;
     private readonly ProfileDefinition? _profile;
 
-    internal ResolvedProfile(RingMouseConfig config, ProfileDefinition? profile, IReadOnlyDictionary<ushort, ActionDefinition> buttons)
+    internal ResolvedProfile(RingMouseConfig config, ProfileDefinition? profile, IReadOnlyDictionary<ushort, ActionDefinition> buttons,
+        IReadOnlyDictionary<ushort, ActionDefinition> doubleClickHold)
     {
         _config = config;
         _profile = profile;
         Buttons = buttons;
+        DoubleClickHold = doubleClickHold;
     }
 
     /// <summary>"Default" oder Name des aktiven Profils.</summary>
@@ -25,6 +27,13 @@ public sealed class ResolvedProfile
     public IReadOnlyDictionary<ushort, ActionDefinition> Buttons { get; }
 
     public ActionDefinition? ActionFor(ushort controlId) => Buttons.GetValueOrDefault(controlId);
+
+    /// <summary>Zweitbelegung "Doppelklick + Halten" (inkl. "native" = in diesem Profil abgeschaltet).</summary>
+    public IReadOnlyDictionary<ushort, ActionDefinition> DoubleClickHold { get; }
+
+    /// <summary>Aktion für "Doppelklick + Halten" oder null, wenn die Taste hier keine hat ("native" schaltet sie ab).</summary>
+    public ActionDefinition? DoubleClickActionFor(ushort controlId) =>
+        DoubleClickHold.GetValueOrDefault(controlId) is { } action and not NativeAction ? action : null;
 
     /// <summary>Ring nach Name – berücksichtigt Ring-Ersetzungen des Profils.</summary>
     public RingDefinition? Ring(string name)
@@ -41,21 +50,31 @@ public sealed class ProfileResolver
 {
     private readonly RingMouseConfig _config;
     private readonly IReadOnlyDictionary<ushort, ActionDefinition> _defaultButtons;
-    private readonly List<(ProfileDefinition Profile, Regex[] Patterns, IReadOnlyDictionary<ushort, ActionDefinition> Buttons)> _profiles = [];
+    private readonly IReadOnlyDictionary<ushort, ActionDefinition> _defaultDoubleClick;
+    private readonly List<ProfileEntry> _profiles = [];
     private readonly ResolvedProfile _default;
+
+    private sealed record ProfileEntry(ProfileDefinition Profile, Regex[] Patterns, IReadOnlyDictionary<ushort, ActionDefinition> Buttons,
+        IReadOnlyDictionary<ushort, ActionDefinition> DoubleClickHold);
 
     public ProfileResolver(RingMouseConfig config)
     {
         _config = config;
         _defaultButtons = ParseButtons(config.Buttons);
-        _default = new ResolvedProfile(config, null, _defaultButtons);
+        _defaultDoubleClick = ParseButtons(config.DoubleClickHold);
+        _default = new ResolvedProfile(config, null, _defaultButtons, _defaultDoubleClick);
 
         foreach (var p in config.Profiles.Where(p => p.Enabled && p.Processes.Count > 0))
-        {
-            var merged = new Dictionary<ushort, ActionDefinition>(_defaultButtons);
-            foreach (var (cid, action) in ParseButtons(p.Buttons)) merged[cid] = action;
-            _profiles.Add((p, p.Processes.Select(ProcessPattern.ToRegex).ToArray(), merged));
-        }
+            _profiles.Add(new ProfileEntry(p, p.Processes.Select(ProcessPattern.ToRegex).ToArray(),
+                Merge(_defaultButtons, p.Buttons), Merge(_defaultDoubleClick, p.DoubleClickHold)));
+    }
+
+    private static Dictionary<ushort, ActionDefinition> Merge(IReadOnlyDictionary<ushort, ActionDefinition> inherited,
+        IReadOnlyDictionary<string, ActionDefinition> overrides)
+    {
+        var merged = new Dictionary<ushort, ActionDefinition>(inherited);
+        foreach (var (cid, action) in ParseButtons(overrides)) merged[cid] = action;
+        return merged;
     }
 
     public ResolvedProfile Default => _default;
@@ -64,9 +83,9 @@ public sealed class ProfileResolver
     {
         if (string.IsNullOrWhiteSpace(processName)) return _default;
         var name = ProcessPattern.Normalize(processName);
-        foreach (var (profile, patterns, buttons) in _profiles)
-            if (patterns.Any(r => r.IsMatch(name)))
-                return new ResolvedProfile(_config, profile, buttons);
+        foreach (var entry in _profiles)
+            if (entry.Patterns.Any(r => r.IsMatch(name)))
+                return new ResolvedProfile(_config, entry.Profile, entry.Buttons, entry.DoubleClickHold);
         return _default;
     }
 
@@ -79,8 +98,20 @@ public sealed class ProfileResolver
         var set = new HashSet<ushort>();
         foreach (var (cid, action) in _defaultButtons)
             if (action is not NativeAction) set.Add(cid);
-        foreach (var (_, _, buttons) in _profiles)
-            foreach (var (cid, action) in buttons)
+        foreach (var entry in _profiles)
+            foreach (var (cid, action) in entry.Buttons)
+                if (action is not NativeAction) set.Add(cid);
+        return set;
+    }
+
+    /// <summary>Tasten mit "Doppelklick + Halten" im Standard oder in irgendeinem Profil.</summary>
+    public IReadOnlySet<ushort> DoubleClickControls()
+    {
+        var set = new HashSet<ushort>();
+        foreach (var (cid, action) in _defaultDoubleClick)
+            if (action is not NativeAction) set.Add(cid);
+        foreach (var entry in _profiles)
+            foreach (var (cid, action) in entry.DoubleClickHold)
                 if (action is not NativeAction) set.Add(cid);
         return set;
     }
@@ -91,8 +122,8 @@ public sealed class ProfileResolver
         var set = new HashSet<ushort>();
         foreach (var (cid, action) in _defaultButtons)
             if (action is OpenRingAction) set.Add(cid);
-        foreach (var (_, _, buttons) in _profiles)
-            foreach (var (cid, action) in buttons)
+        foreach (var entry in _profiles)
+            foreach (var (cid, action) in entry.Buttons)
                 if (action is OpenRingAction) set.Add(cid);
         return set;
     }

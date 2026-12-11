@@ -109,18 +109,24 @@ internal sealed class ProfilesPage : UserControl
             L("Comma-separated, e.g. excel.exe, winword.exe; wildcards * and ? allowed (\"*teams*\").",
                 "Kommagetrennt, z.B. excel.exe, winword.exe; Platzhalter * und ? erlaubt (\"*teams*\").")));
 
-        _editor.Children.Add(BuildButtonOverrides(p, Dirty));
+        _editor.Children.Add(BuildButtonOverrides(p.Buttons, ActionContext.Button, () => new KeysAction { Keys = "Ctrl+Z" },
+            L("Buttons in this profile", "Tasten in diesem Profil"), null, Dirty));
+        _editor.Children.Add(BuildButtonOverrides(p.DoubleClickHold, ActionContext.DoubleClick, () => new NativeAction(),
+            L("Double-click + hold in this profile", "Doppelklick + Halten in diesem Profil"),
+            L("“Off (normal double-click)” turns the default's double-click + hold off in this app.",
+                "„Aus (normaler Doppelklick)“ schaltet „Doppelklick + Halten“ des Standards in dieser App ab."), Dirty));
         _editor.Children.Add(BuildRingOverrides(p, Dirty));
     }
 
-    private FrameworkElement BuildButtonOverrides(ProfileDefinition p, Action dirty)
+    private FrameworkElement BuildButtonOverrides(Dictionary<string, ActionDefinition> buttons, ActionContext context,
+        Func<ActionDefinition> initial, string title, string? hint, Action dirty)
     {
         var list = new ListBox { MinHeight = 90 };
         var editorHost = new StackPanel();
         void RefreshList()
         {
             list.Items.Clear();
-            foreach (var (key, action) in p.Buttons) list.Items.Add($"{key} {(ControlIds.TryParse(key, out var c) ? ControlIds.GetName(c) : "")} → {action.Describe()}");
+            foreach (var (key, action) in buttons) list.Items.Add($"{key} {(ControlIds.TryParse(key, out var c) ? ControlIds.GetName(c) : "")} → {action.Describe()}");
         }
 
         var controls = _ctx.KnownControls();
@@ -130,14 +136,14 @@ internal sealed class ProfilesPage : UserControl
         {
             if (choose.SelectedIndex < 0) return;
             var key = ControlIds.Format(controls[choose.SelectedIndex].Cid);
-            if (!p.Buttons.ContainsKey(key)) p.Buttons[key] = new KeysAction { Keys = "Ctrl+Z" };
+            if (!buttons.ContainsKey(key)) buttons[key] = initial();
             RefreshList();
             dirty();
         });
         var remove = Form.Button(L("Remove", "Entfernen"), () =>
         {
             if (list.SelectedIndex < 0) return;
-            p.Buttons.Remove(p.Buttons.Keys.ElementAt(list.SelectedIndex));
+            buttons.Remove(buttons.Keys.ElementAt(list.SelectedIndex));
             editorHost.Children.Clear();
             RefreshList();
             dirty();
@@ -145,12 +151,12 @@ internal sealed class ProfilesPage : UserControl
         list.SelectionChanged += (_, _) =>
         {
             editorHost.Children.Clear();
-            if (list.SelectedIndex < 0 || list.SelectedIndex >= p.Buttons.Count) return;
-            var key = p.Buttons.Keys.ElementAt(list.SelectedIndex);
-            var editor = new ActionEditor(ActionContext.Button, _ctx.RingNames) { Action = p.Buttons[key] };
+            if (list.SelectedIndex < 0 || list.SelectedIndex >= buttons.Count) return;
+            var key = buttons.Keys.ElementAt(list.SelectedIndex);
+            var editor = new ActionEditor(context, _ctx.RingNames) { Action = buttons[key] };
             editor.Changed += () =>
             {
-                p.Buttons[key] = editor.Action ?? new NativeAction();
+                buttons[key] = editor.Action ?? new NativeAction();
                 dirty();
             };
             editorHost.Children.Add(editor);
@@ -162,7 +168,9 @@ internal sealed class ProfilesPage : UserControl
         addRow.Children.Add(new Border { Width = 6 });
         addRow.Children.Add(add);
         addRow.Children.Add(remove);
-        return Form.Group(L("Buttons in this profile", "Tasten in diesem Profil"), list, addRow, editorHost);
+        return hint is null
+            ? Form.Group(title, list, addRow, editorHost)
+            : Form.Group(title, list, addRow, Form.Hint(hint), editorHost);
     }
 
     private FrameworkElement BuildRingOverrides(ProfileDefinition p, Action dirty)

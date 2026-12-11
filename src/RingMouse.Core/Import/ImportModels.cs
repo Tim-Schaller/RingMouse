@@ -37,7 +37,7 @@ public sealed class ImportResult(string source)
 
     public ImportParts Available =>
         (Config.Rings.Count > 0 ? ImportParts.Rings : 0) |
-        (Config.Buttons.Count > 0 ? ImportParts.Buttons : 0) |
+        (Config.Buttons.Count + Config.DoubleClickHold.Count > 0 ? ImportParts.Buttons : 0) |
         (Config.Profiles.Count > 0 ? ImportParts.Profiles : 0) |
         (Config.Devices.Count > 0 ? ImportParts.Devices : 0) |
         (HasSettings ? ImportParts.Settings : 0);
@@ -63,14 +63,10 @@ public static class ConfigMerge
             foreach (var (name, ring) in src.Rings) result.Rings[name] = ring;
 
         if (parts.HasFlag(ImportParts.Buttons))
-            foreach (var (key, action) in src.Buttons)
-            {
-                // dieselbe Taste in anderer Schreibweise ("0x00FD", "c253") nicht doppelt belegen
-                if (ControlIds.TryParse(key, out var cid))
-                    foreach (var existing in result.Buttons.Keys.Where(k => ControlIds.TryParse(k, out var c) && c == cid).ToList())
-                        result.Buttons.Remove(existing);
-                result.Buttons[key] = action;
-            }
+        {
+            MergeButtons(result.Buttons, src.Buttons);
+            MergeButtons(result.DoubleClickHold, src.DoubleClickHold);
+        }
 
         if (parts.HasFlag(ImportParts.Profiles))
             foreach (var profile in src.Profiles)
@@ -90,6 +86,18 @@ public static class ConfigMerge
             result.Debug = src.Debug;
         }
         return ConfigSerializer.Normalize(result);
+    }
+
+    private static void MergeButtons(Dictionary<string, ActionDefinition> target, Dictionary<string, ActionDefinition> source)
+    {
+        foreach (var (key, action) in source)
+        {
+            // dieselbe Taste in anderer Schreibweise ("0x00FD", "c253") nicht doppelt belegen
+            if (ControlIds.TryParse(key, out var cid))
+                foreach (var existing in target.Keys.Where(k => ControlIds.TryParse(k, out var c) && c == cid).ToList())
+                    target.Remove(existing);
+            target[key] = action;
+        }
     }
 }
 

@@ -22,6 +22,8 @@ access**.
 **Supported mice:** Logitech mice with HID++ 2.0 – directly via Bluetooth, through a Bolt or Unifying receiver, or by
 cable. Battery via `0x1004`, `0x1001` or `0x1000`, DPI via `0x2201` or `0x2202`. So far tested with the MX Vertical over
 Bluetooth; other models should work – feedback is welcome (see [CONTRIBUTING.md](CONTRIBUTING.md)).
+**Other mice:** the ring can also be opened by [double-click + hold](#double-click--hold-any-mouse) on the middle, back
+or forward button of any mouse. Battery, DPI and button diversion remain Logitech-only.
 
 ### Screenshots
 
@@ -50,7 +52,7 @@ Bluetooth; other models should work – feedback is welcome (see [CONTRIBUTING.m
 
 1. [Installation](#installation)
 2. [Switching from Logi Options+](#switching-from-logi-options)
-3. [Using the ring](#using-the-ring)
+3. [Using the ring](#using-the-ring) · [Double-click + hold (any mouse)](#double-click--hold-any-mouse)
 4. [Configuration](#configuration) · [Action types](#action-types) · [Icons](#icons) · [Profiles](#profiles) · [Import & export](#import--export)
 5. [Battery & tray](#battery--tray)
 6. [Windows with admin rights (UIPI / uiAccess)](#windows-with-admin-rights-uipi--uiaccess)
@@ -144,6 +146,23 @@ Options+ and RingMouse compete for the same buttons. Options+ re-applies its div
 - **Latency:** each time the ring opens the log notes `Ring visible xx ms after button press`. Measured: about 24 ms from
   the HID event to the first frame.
 
+### Double-click + hold (any mouse)
+
+Every button can get a second assignment, **double-click + hold** (Settings → Buttons → "Double-click + hold"; in
+profiles under "Double-click + hold in this profile"). Handy for a mouse without a spare button, e.g. at home:
+
+- **First click:** keeps its normal function and reaches the app right away (no delay).
+- **Second press** within the Windows double-click time (and about the same spot): triggers the action and is *not* passed
+  on to the app. With **Open ring** it behaves like the ring button – keep holding, choose a direction, release; or
+  release right away and click a segment (hybrid mode).
+- **Middle, back and forward** work with **any mouse** (Logitech or not), detected via the Windows mouse hook. Other
+  Logitech buttons also need a single-click assignment so that they are diverted.
+- Without a raw-XY button the ring follows the mouse pointer.
+- The time window is the Windows double-click speed; `general.doubleClickMs` (150–1500) overrides it.
+- In a profile, *Off (normal double-click)* (`"native"`) turns the gesture off for that app.
+- Side effect: the first click really happens – a middle click on a link opens it in a new tab, on a browser tab it
+  closes the tab, on an empty page area it starts auto-scrolling.
+
 ## Configuration
 
 **File:** `%APPDATA%\RingMouse\config.json`. Next to it, `config.schema.json` gives editors such as VS Code completion and
@@ -161,7 +180,8 @@ validation.
     "autostart": "run",                 // off | run | task
     "warnIfOptionsPlusRunning": true,
     "disableAnalyticsReporting": true,  // turn off the mouse's Options+ "click tracking"
-    "logLevel": "Information"
+    "logLevel": "Information",
+    "doubleClickMs": 0                  // double-click + hold: 0 = Windows double-click speed
   },
   "ring": {
     "mode": "hybrid", "radius": 150, "deadzone": 26, "tapThresholdMs": 350, "submenuPush": true, "hideCursor": true,
@@ -172,6 +192,9 @@ validation.
   },
   "buttons": {                          // CID → action (CIDs: Settings → Buttons, or ringmouse-probe controls)
     "0x00FD": { "type": "ring", "ring": "main" }   // created by the first-run setup for the button you pressed
+  },
+  "doubleClickHold": {                  // second assignment: double-click + hold (0x0052 middle, 0x0053 back, 0x0056 forward)
+    "0x0052": { "type": "ring", "ring": "main" }   // works with any mouse
   },
   "rings": {
     "main": { "segments": [

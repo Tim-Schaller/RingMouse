@@ -125,6 +125,7 @@ internal static class UiSnapshots
         Directory.CreateDirectory(directory);
         var config = DefaultConfig.Create();
         config.Ring.Animation = false; // Momentaufnahmen: Endzustand statt Animationsbeginn
+        config.DoubleClickHold["0x0052"] = new OpenRingAction { Ring = DefaultConfig.MainRing }; // Tasten-Seite zeigt die Geste
         RenderHero(config, Path.Combine(directory, "hero.png"));
 
         foreach (var dark in new[] { true, false })

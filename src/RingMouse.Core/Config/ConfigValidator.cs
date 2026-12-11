@@ -41,6 +41,9 @@ public static class ConfigValidator
 
         // Tasten
         ValidateButtons(c, c.Buttons, "buttons", Error, Warn);
+        ValidateDoubleClick(c, c.DoubleClickHold, c.Buttons, "doubleClickHold", Error, Warn);
+        if (c.General.DoubleClickMs != 0 && c.General.DoubleClickMs is < 150 or > 1500)
+            Error("general.doubleClickMs", L("must be 0 (Windows setting) or between 150 and 1500", "muss 0 (Windows-Einstellung) oder zwischen 150 und 1500 liegen"));
 
         // Ringe
         foreach (var (name, ring) in c.Rings)
@@ -68,6 +71,7 @@ public static class ConfigValidator
             if (string.IsNullOrWhiteSpace(p.Name)) Warn($"{path}.name", L("no name", "ohne Namen"));
             if (p.Processes.Count == 0) Warn($"{path}.processes", L("no processes – the profile never applies", "keine Prozesse – Profil greift nie"));
             ValidateButtons(c, p.Buttons, $"{path}.buttons", Error, Warn);
+            ValidateDoubleClick(c, p.DoubleClickHold, Inherit(c.Buttons, p.Buttons), $"{path}.doubleClickHold", Error, Warn);
             foreach (var (from, to) in p.Rings)
             {
                 if (!c.Rings.ContainsKey(to)) Error($"{path}.rings.{from}", L($"ring \"{to}\" does not exist", $"Ring \"{to}\" existiert nicht"));
@@ -89,7 +93,8 @@ public static class ConfigValidator
         // Updates
         if (c.General.UpdateIdleMinutes is < 1 or > 240) Error("general.updateIdleMinutes", L("must be between 1 and 240", "muss zwischen 1 und 240 liegen"));
 
-        if (!c.Buttons.Values.Any(a => a is OpenRingAction) && !c.Profiles.Any(p => p.Buttons.Values.Any(a => a is OpenRingAction)))
+        if (!c.Buttons.Values.Concat(c.DoubleClickHold.Values).Any(a => a is OpenRingAction) &&
+            !c.Profiles.Any(p => p.Buttons.Values.Concat(p.DoubleClickHold.Values).Any(a => a is OpenRingAction)))
             Warn("buttons", L("no button opens a ring (Settings → Buttons → “Press button …”)", "keine Taste öffnet einen Ring (Einstellungen → Tasten → „Taste drücken …“)"));
 
         return issues;
@@ -110,6 +115,43 @@ public static class ConfigValidator
             if (action is SubmenuAction) error(bp, L("\"submenu\" is only allowed in a ring – use \"ring\" for a button", "\"submenu\" ist nur im Ring erlaubt – als Taste \"ring\" verwenden"));
             ValidateAction(c, action, bp, error, warn, inRing: false);
         }
+    }
+
+    /// <summary>
+    /// "Doppelklick + Halten": wie Tasten, zusätzlich Hinweise auf Belegungen, die nie greifen – die Geste sieht nur
+    /// Standard-Maustasten (Hook, jede Maus) und umgeleitete Logitech-Tasten (eigene Einzelbelegung nötig).
+    /// </summary>
+    private static void ValidateDoubleClick(RingMouseConfig c, Dictionary<string, ActionDefinition> gestures,
+        IReadOnlyDictionary<string, ActionDefinition> buttons, string path, Action<string, string> error, Action<string, string> warn)
+    {
+        ValidateButtons(c, gestures, path, error, warn);
+        foreach (var (key, action) in gestures)
+        {
+            if (!ControlIds.TryParse(key, out var cid) || action is NativeAction) continue;
+            var bp = $"{path}.{key}";
+            var single = buttons.FirstOrDefault(b => ControlIds.TryParse(b.Key, out var id) && id == cid).Value;
+            if (cid is 0x0050 or 0x0051)
+                warn(bp, L("only works for the middle, back and forward buttons or diverted Logitech buttons", "funktioniert nur für Mitte, Zurück und Vor oder umgeleitete Logitech-Tasten"));
+            else if (ControlIds.GetStandardMouseButton(cid) == StandardMouseButton.None && single is null or NativeAction)
+                warn(bp, L("this button also needs its own (single) assignment – otherwise RingMouse never sees it",
+                    "diese Taste braucht auch eine eigene (Einzel-)Belegung – sonst sieht RingMouse sie nie"));
+            if (single is OpenRingAction)
+                warn(bp, L("the first click already opens a ring – the double-click never takes effect",
+                    "schon der erste Klick öffnet einen Ring – der Doppelklick greift nie"));
+        }
+    }
+
+    private static Dictionary<string, ActionDefinition> Inherit(Dictionary<string, ActionDefinition> defaults, Dictionary<string, ActionDefinition> overrides)
+    {
+        var merged = new Dictionary<string, ActionDefinition>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (key, action) in defaults.Concat(overrides))
+        {
+            if (ControlIds.TryParse(key, out var cid))
+                foreach (var existing in merged.Keys.Where(k => ControlIds.TryParse(k, out var id) && id == cid).ToList())
+                    merged.Remove(existing);
+            merged[key] = action;
+        }
+        return merged;
     }
 
     private static void ValidateAction(RingMouseConfig c, ActionDefinition action, string path,

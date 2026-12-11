@@ -21,6 +21,11 @@ public sealed class RingMouseConfig
     [Description("Default button assignment: CID (e.g. \"0x00FD\", see ringmouse-probe controls) → action.")]
     public Dictionary<string, ActionDefinition> Buttons { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
+    [Description("Second assignment per button: double-click and keep the second press held (CID → action). The first click keeps " +
+                 "its normal function; the action starts with the second press (a ring then works like the ring button). " +
+                 "Standard buttons of any mouse: \"0x0052\" middle, \"0x0053\" back, \"0x0056\" forward.")]
+    public Dictionary<string, ActionDefinition> DoubleClickHold { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
     [Description("Named rings. A ring has up to 8 segments (null = empty slot). Segment 0 is at the top, then clockwise.")]
     public Dictionary<string, RingDefinition> Rings { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
@@ -74,6 +79,9 @@ public sealed class GeneralSettings
 
     [Description("Install a downloaded update once the PC has been idle for this many minutes (1–240).")]
     public int UpdateIdleMinutes { get; set; } = 5;
+
+    [Description("Maximum time between the two presses of \"double-click + hold\" in ms (150–1500); 0 = Windows double-click speed.")]
+    public int DoubleClickMs { get; set; }
 }
 
 public enum RingMode
@@ -187,6 +195,9 @@ public sealed class ProfileDefinition
 
     [Description("Overrides individual buttons (CID → action).")]
     public Dictionary<string, ActionDefinition> Buttons { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    [Description("Overrides \"double-click + hold\" for individual buttons (CID → action; \"native\" turns it off in this app).")]
+    public Dictionary<string, ActionDefinition> DoubleClickHold { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
     [Description("Replaces rings: ring name → other ring name (e.g. \"main\": \"main-excel\").")]
     public Dictionary<string, string> Rings { get; set; } = new(StringComparer.OrdinalIgnoreCase);

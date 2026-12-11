@@ -57,6 +57,7 @@ public static class ConfigSerializer
         c.Battery ??= new BatterySettings();
         c.Debug ??= new DebugSettings();
         c.Buttons = CaseInsensitive(c.Buttons);
+        c.DoubleClickHold = CaseInsensitive(c.DoubleClickHold);
         c.Rings = CaseInsensitive(c.Rings);
         c.Devices = CaseInsensitive(c.Devices);
         c.Profiles ??= [];
@@ -65,6 +66,7 @@ public static class ConfigSerializer
         {
             p.Processes ??= [];
             p.Buttons = CaseInsensitive(p.Buttons);
+            p.DoubleClickHold = CaseInsensitive(p.DoubleClickHold);
             p.Rings = CaseInsensitive(p.Rings);
         }
         c.Battery.Thresholds ??= [];

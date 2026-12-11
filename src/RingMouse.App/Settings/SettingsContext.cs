@@ -20,9 +20,15 @@ internal sealed class SettingsContext(ISettingsHost host, RingMouseConfig config
         Config.Rings.Keys.OrderBy(n => n.Equals(DefaultConfig.MainRing, StringComparison.OrdinalIgnoreCase) ? 0 : 1)
             .ThenBy(n => n, StringComparer.OrdinalIgnoreCase);
 
-    public sealed record KnownControl(ushort Cid, string Name, bool Divertable, bool RawXY, string Devices, bool Virtual = false);
+    public sealed record KnownControl(ushort Cid, string Name, bool Divertable, bool RawXY, string Devices, bool Virtual = false, bool AnyMouse = false);
 
-    /// <summary>Alle bekannten Tasten: von verbundenen Geräten (per 0x1B04 ermittelt) plus bereits konfigurierte.</summary>
+    /// <summary>Standard-Maustasten, die "Doppelklick + Halten" bei jeder Maus (per Hook) erkennt.</summary>
+    public static readonly ushort[] AnyMouseControls = [0x0052, 0x0053, 0x0056];
+
+    /// <summary>
+    /// Alle bekannten Tasten: von verbundenen Geräten (per 0x1B04 ermittelt), bereits konfigurierte und die
+    /// Standardtasten Mitte/Zurück/Vor (für "Doppelklick + Halten" mit jeder Maus).
+    /// </summary>
     public IReadOnlyList<KnownControl> KnownControls()
     {
         var map = new Dictionary<ushort, KnownControl>();
@@ -36,7 +42,15 @@ internal sealed class SettingsContext(ISettingsHost host, RingMouseConfig config
                     : new KnownControl(c.ControlId, c.Name, c.IsDivertable, c.SupportsRawXY, name, c.IsVirtual);
             }
         }
-        foreach (var key in Config.Buttons.Keys.Concat(Config.Profiles.SelectMany(p => p.Buttons.Keys)))
+        foreach (var cid in AnyMouseControls)
+        {
+            map[cid] = map.TryGetValue(cid, out var existing)
+                ? existing with { AnyMouse = true }
+                : new KnownControl(cid, ControlIds.GetName(cid), false, false, L("any mouse", "jede Maus"), AnyMouse: true);
+        }
+        var configured = Config.Buttons.Keys.Concat(Config.DoubleClickHold.Keys)
+            .Concat(Config.Profiles.SelectMany(p => p.Buttons.Keys.Concat(p.DoubleClickHold.Keys)));
+        foreach (var key in configured)
         {
             if (ControlIds.TryParse(key, out var cid) && !map.ContainsKey(cid))
                 map[cid] = new KnownControl(cid, ControlIds.GetName(cid), true, false, L("not connected", "nicht verbunden"));
@@ -78,9 +92,9 @@ internal sealed class SettingsContext(ISettingsHost host, RingMouseConfig config
 
     private IEnumerable<ActionDefinition> AllActions()
     {
-        foreach (var a in Config.Buttons.Values) yield return a;
+        foreach (var a in Config.Buttons.Values.Concat(Config.DoubleClickHold.Values)) yield return a;
         foreach (var p in Config.Profiles)
-            foreach (var a in p.Buttons.Values)
+            foreach (var a in p.Buttons.Values.Concat(p.DoubleClickHold.Values))
                 yield return a;
         foreach (var r in Config.Rings.Values)
             foreach (var s in r.Segments)

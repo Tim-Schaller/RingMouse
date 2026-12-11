@@ -23,6 +23,8 @@ Telemetrie, keine Netzwerkzugriffe**.
 oder per Kabel. Akku über `0x1004`, `0x1001` oder `0x1000`, DPI über `0x2201` oder `0x2202`. Getestet ist bisher die
 MX Vertical über Bluetooth; andere Modelle sollten funktionieren – Rückmeldungen sind willkommen (siehe
 [CONTRIBUTING.md](CONTRIBUTING.md)).
+**Andere Mäuse:** Den Ring kann man auch per [Doppelklick + Halten](#doppelklick--halten-jede-maus) auf Mitte, Zurück
+oder Vor jeder beliebigen Maus öffnen. Akku, DPI und Tastenumleitung gibt es nur für Logitech.
 
 ### Screenshots
 
@@ -51,7 +53,7 @@ MX Vertical über Bluetooth; andere Modelle sollten funktionieren – Rückmeldu
 
 1. [Installation](#installation)
 2. [Options+ ablösen](#options-ablösen)
-3. [Bedienung des Rings](#bedienung-des-rings)
+3. [Bedienung des Rings](#bedienung-des-rings) · [Doppelklick + Halten (jede Maus)](#doppelklick--halten-jede-maus)
 4. [Konfiguration](#konfiguration) · [Aktionstypen](#aktionstypen) · [Icons](#icons) · [Profile](#profile) · [Import & Export](#import--export)
 5. [Akku & Tray](#akku--tray)
 6. [Fenster mit Adminrechten (UIPI / uiAccess)](#fenster-mit-adminrechten-uipi--uiaccess)
@@ -149,6 +151,23 @@ schaltet die „Analytics“-Meldungen für jeden Klick wieder ein.
 - **Latenz:** Im Log steht bei jedem Öffnen, wie viele Millisekunden nach dem Tastendruck der Ring sichtbar war.
   Gemessen: rund 24 ms vom HID-Event bis zum ersten Frame.
 
+### Doppelklick + Halten (jede Maus)
+
+Jede Taste kann eine zweite Belegung **Doppelklick + Halten** bekommen (Einstellungen → Tasten → „Doppelklick + Halten“;
+in Profilen unter „Doppelklick + Halten in diesem Profil“). Praktisch für eine Maus ohne freie Taste, z.B. im Homeoffice:
+
+- **Erster Klick:** behält seine normale Funktion und kommt sofort bei der App an (keine Verzögerung).
+- **Zweites Drücken** innerhalb der Windows-Doppelklickzeit (und etwa an derselben Stelle): löst die Aktion aus und wird
+  *nicht* an die App weitergegeben. Bei **Ring öffnen** verhält es sich wie die Ring-Taste – gedrückt halten, Richtung
+  wählen, loslassen; oder gleich loslassen und ein Segment anklicken (Hybrid-Modus).
+- **Mitte, Zurück und Vor** funktionieren mit **jeder Maus** (Logitech oder nicht), erkannt über den Windows-Maus-Hook.
+  Andere Logitech-Tasten brauchen zusätzlich eine Einzelklick-Belegung, damit sie umgeleitet werden.
+- Ohne Raw-XY-Taste folgt der Ring dem Mauszeiger.
+- Das Zeitfenster ist die Windows-Doppelklickgeschwindigkeit; `general.doubleClickMs` (150–1500) überschreibt sie.
+- In einem Profil schaltet *Aus (normaler Doppelklick)* (`"native"`) die Geste für diese App ab.
+- Nebenwirkung: Der erste Klick passiert wirklich – ein Mittelklick auf einen Link öffnet ihn im neuen Tab, auf einem
+  Browser-Tab schließt er den Tab, auf einer leeren Seitenfläche startet er das automatische Scrollen.
+
 ## Konfiguration
 
 **Datei:** `%APPDATA%\RingMouse\config.json`. Daneben liegt `config.schema.json`, damit Editoren wie VS Code beim Tippen
@@ -166,7 +185,8 @@ Vorschläge machen und prüfen (die Beschreibungen im Schema sind englisch).
     "autostart": "run",                 // off | run | task
     "warnIfOptionsPlusRunning": true,
     "disableAnalyticsReporting": true,  // Options+-„Klick-Tracking" der Maus abschalten
-    "logLevel": "Information"
+    "logLevel": "Information",
+    "doubleClickMs": 0                  // Doppelklick + Halten: 0 = Windows-Doppelklickgeschwindigkeit
   },
   "ring": {
     "mode": "hybrid", "radius": 150, "deadzone": 26, "tapThresholdMs": 350, "submenuPush": true, "hideCursor": true,
@@ -177,6 +197,9 @@ Vorschläge machen und prüfen (die Beschreibungen im Schema sind englisch).
   },
   "buttons": {                          // CID → Aktion (CIDs: Einstellungen → Tasten oder ringmouse-probe controls)
     "0x00FD": { "type": "ring", "ring": "main" }   // legt die Ersteinrichtung für die gedrückte Taste an
+  },
+  "doubleClickHold": {                  // Zweitbelegung Doppelklick + Halten (0x0052 Mitte, 0x0053 Zurück, 0x0056 Vor)
+    "0x0052": { "type": "ring", "ring": "main" }   // funktioniert mit jeder Maus
   },
   "rings": {
     "main": { "segments": [

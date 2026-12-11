@@ -324,6 +324,15 @@ internal static unsafe partial class Win32
     [LibraryImport("user32.dll")]
     internal static partial int GetSystemMetricsForDpi(int nIndex, uint dpi);
 
+    internal const int SM_CXDOUBLECLK = 36;
+    internal const int SM_CYDOUBLECLK = 37;
+
+    [LibraryImport("user32.dll")]
+    internal static partial int GetSystemMetrics(int nIndex);
+
+    [LibraryImport("user32.dll")]
+    internal static partial uint GetDoubleClickTime();
+
     [LibraryImport("user32.dll")]
     internal static partial uint GetDpiForSystem();
 

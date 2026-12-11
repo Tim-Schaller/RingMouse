@@ -309,7 +309,7 @@ internal sealed class AppHost : ISettingsHost
         _tray.RawLogChecked = config.Debug.RawHidLog;
 
         var resolver = new ProfileResolver(config);
-        _router.Update(resolver);
+        _router.Update(resolver, config);
         _ring.Update(config);
         _battery.Update(config);
 
@@ -333,9 +333,9 @@ internal sealed class AppHost : ISettingsHost
         });
 
         foreach (var issue in _configStore.CurrentIssues) _log.LogWarning("Config: {Issue}", issue);
-        _log.LogInformation("Config applied: diverted [{Divert}], Raw-XY [{RawXY}], {Profiles} profile(s), ring mode {Mode}",
+        _log.LogInformation("Config applied: diverted [{Divert}], Raw-XY [{RawXY}], double-click + hold [{DoubleClick}], {Profiles} profile(s), ring mode {Mode}",
             string.Join(", ", divert.Select(ControlIds.Format)), string.Join(", ", rawXY.Select(ControlIds.Format)),
-            config.Profiles.Count, config.Ring.Mode);
+            string.Join(", ", resolver.DoubleClickControls().Order().Select(ControlIds.Format)), config.Profiles.Count, config.Ring.Mode);
 
         UpdateTray();
         CheckOptionsPlus();

@@ -14,6 +14,8 @@ public enum ActionContext
     Segment,
     /// <summary>Tastenbelegung (Ring öffnen, Originalfunktion erlaubt, Untermenü nicht).</summary>
     Button,
+    /// <summary>Zweitbelegung "Doppelklick + Halten": wie Taste, "native" heißt hier "aus".</summary>
+    DoubleClick,
 }
 
 /// <summary>Editor für eine Aktion: Typauswahl + passende Felder. Bearbeitet das Objekt direkt.</summary>
@@ -51,7 +53,12 @@ internal sealed class ActionEditor : UserControl
     {
         _context = context;
         _ringNames = ringNames;
-        _available = Types.Where(t => t.Only is null || t.Only == context).Select(t => (t.Type, t.Text)).ToList();
+        var asButton = context == ActionContext.DoubleClick ? ActionContext.Button : context;
+        _available = Types.Where(t => t.Only is null || t.Only == asButton)
+            .Select(t => t.Type == "native" && context == ActionContext.DoubleClick
+                ? (t.Type, L("Off (normal double-click)", "Aus (normaler Doppelklick)"))
+                : (t.Type, t.Text))
+            .ToList();
         foreach (var (_, text) in _available) _type.Items.Add(text);
         _type.SelectionChanged += (_, _) => OnTypeChanged();
 
@@ -67,11 +74,11 @@ internal sealed class ActionEditor : UserControl
     /// <summary>Aktuelle Aktion (null bei "Originalfunktion" im Tastenkontext).</summary>
     public ActionDefinition? Action
     {
-        get => _action is NativeAction && _context == ActionContext.Button ? null : _action;
+        get => _action is NativeAction && _context != ActionContext.Segment ? null : _action;
         set
         {
             _loading = true;
-            _action = value ?? (_context == ActionContext.Button ? new NativeAction() : new KeysAction());
+            _action = value ?? (_context != ActionContext.Segment ? new NativeAction() : new KeysAction());
             var index = _available.FindIndex(t => t.Type == _action.TypeName);
             _type.SelectedIndex = index < 0 ? 0 : index;
             BuildFields();
@@ -125,6 +132,11 @@ internal sealed class ActionEditor : UserControl
             case SubmenuAction s:
                 _fields.Children.Add(Form.Row("Ring", RingChooser(s.Ring, v => { s.Ring = v; Touch(); }),
                     L("Opens this ring in the same place; the center leads back.", "Öffnet diesen Ring an derselben Stelle; die Mitte führt zurück.")));
+                break;
+
+            case NativeAction when _context == ActionContext.DoubleClick:
+                _fields.Children.Add(Form.Hint(L("No second assignment – a double-click stays a normal double-click.",
+                    "Keine Zweitbelegung – ein Doppelklick bleibt ein normaler Doppelklick.")));
                 break;
 
             case NativeAction:
