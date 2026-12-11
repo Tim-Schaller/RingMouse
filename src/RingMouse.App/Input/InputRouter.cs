@@ -19,6 +19,7 @@ namespace RingMouse.App.Input;
 /// Ring öffnen, Aktion ausführen, Maustaste nachbilden oder Originalfunktion durchreichen.
 /// Erkennt außerdem "Doppelklick + Halten": Der erste Klick behält seine normale Funktion, das zweite Drücken
 /// (innerhalb der Doppelklickzeit) löst die Zweitbelegung aus und wird der App vorenthalten.
+/// Hat der erste Mittelklick in der App das Autoscrollen gestartet, beendet RingMouse es mit Escape.
 /// </summary>
 internal sealed class InputRouter
 {
@@ -32,6 +33,9 @@ internal sealed class InputRouter
 
     // Vom Hook verschluckte Drücken, deren Loslassen ebenfalls verschluckt und weitergeleitet werden muss.
     private readonly HashSet<ushort> _hookSwallowed = [];
+
+    // Mauszeiger beim letzten Drücken einer Gesten-Mitteltaste (für die Autoscroll-Erkennung).
+    private nint _cursorAtPress;
     private volatile ProfileResolver _resolver;
     private volatile int _doubleClickMs;
     private volatile IReadOnlySet<ushort> _gestureControls = new HashSet<ushort>();
@@ -89,8 +93,12 @@ internal sealed class InputRouter
         var foreground = ForegroundWindow.Capture();
         CheckElevation(foreground);
         var profile = _resolver.Resolve(foreground.ProcessName);
+        var autoscroll = AutoscrollRunning(e.ControlId, second);
         if (second && profile.DoubleClickActionFor(e.ControlId) is { } gesture)
+        {
+            if (autoscroll) EndAutoscroll(foreground);
             Dispatch(e, gesture, foreground, profile, doubleClick: true);
+        }
         else
             Dispatch(e, profile.ActionFor(e.ControlId), foreground, profile, doubleClick: false);
     }
@@ -134,6 +142,29 @@ internal sealed class InputRouter
         if (button is null) return;
         InputInjector.SendMouseButton(button.Value, true);
         _held[(e.DeviceKey, e.ControlId)] = button.Value;
+    }
+
+    /// <summary>
+    /// Merkt sich den Zeiger bei jedem Drücken einer Gesten-Mitteltaste. true = zweites Drücken, und die App hat seit dem
+    /// ersten Drücken einen eigenen Zeiger gesetzt – vermutlich läuft dort jetzt das Autoscrollen.
+    /// </summary>
+    private bool AutoscrollRunning(ushort cid, bool second)
+    {
+        if (!_gestureControls.Contains(cid) || Map(ControlIds.GetStandardMouseButton(cid)) != MouseButtonKind.Middle) return false;
+        var now = SystemCursor.Current();
+        var before = Interlocked.Exchange(ref _cursorAtPress, now);
+        return second && AutoscrollCheck.LikelyStarted(before, now, SystemCursor.IsStandard(now));
+    }
+
+    /// <summary>
+    /// Escape beendet das Autoscrollen in Browsern und Office (und wird dabei von der App verschluckt). Ein nachgebildeter
+    /// Mittelklick ginge nicht: Er wäre der zweite Klick eines Doppelklicks, danach hängt Edge im Kompass-Modus fest.
+    /// </summary>
+    private void EndAutoscroll(ForegroundWindowInfo foreground)
+    {
+        var sent = InputInjector.TapEscape();
+        _log.LogInformation(sent ? "Autoscroll suspected in {Process}, ending it with Escape"
+            : "Autoscroll suspected in {Process}, but a modifier key is held – not sending Escape", foreground.ProcessName);
     }
 
     private DoubleClickLimits Limits()
@@ -200,6 +231,7 @@ internal sealed class InputRouter
             var second = _doubleClick.Press(cid ?? StandardCid(button.Value), Environment.TickCount64, e.X, e.Y, Limits());
             if (cid is not { } control) return false;
             lock (_hookSwallowed) _hookSwallowed.Remove(control); // ein verlorenes Loslassen nicht ewig mitschleppen
+            var autoscroll = AutoscrollRunning(control, second);
 
             ForegroundWindowInfo? foreground = null;
             ResolvedProfile? profile = null;
@@ -210,6 +242,7 @@ internal sealed class InputRouter
                 if (profile.DoubleClickActionFor(control) is { } gesture)
                 {
                     lock (_hookSwallowed) _hookSwallowed.Add(control);
+                    if (autoscroll) EndAutoscroll(foreground);
                     HookDown(new ButtonEvent(HookDeviceKey, control, true, Stopwatch.GetTimestamp()), gesture, foreground, profile, doubleClick: true);
                     return true;
                 }

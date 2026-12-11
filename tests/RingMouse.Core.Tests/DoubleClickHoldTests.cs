@@ -178,3 +178,25 @@ public class DoubleClickHoldConfigTests
         Assert.True(ConfigInspection.CountExecutable(source).AnyElevated);
     }
 }
+
+public class AutoscrollCheckTests
+{
+    [Fact]
+    public void OwnCursorAfterFirstClick_MeansAutoscroll() =>
+        Assert.True(AutoscrollCheck.LikelyStarted(before: 0x10, now: 0x20, nowIsStandard: false));
+
+    [Fact]
+    public void SameCursor_IsNoAutoscroll() =>
+        Assert.False(AutoscrollCheck.LikelyStarted(0x10, 0x10, false));
+
+    [Fact]
+    public void SwitchToStandardCursor_IsNoAutoscroll() =>
+        // z.B. Mittelklick auf einen Link: Hand → Pfeil/Sanduhr
+        Assert.False(AutoscrollCheck.LikelyStarted(0x10, 0x20, nowIsStandard: true));
+
+    [Theory]
+    [InlineData(0, 0x20)]
+    [InlineData(0x10, 0)]
+    public void UnknownCursor_IsNoAutoscroll(long before, long now) =>
+        Assert.False(AutoscrollCheck.LikelyStarted((nint)before, (nint)now, false));
+}

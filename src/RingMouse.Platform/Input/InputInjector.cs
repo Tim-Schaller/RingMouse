@@ -103,6 +103,18 @@ public static unsafe class InputInjector
     public static int ClickMouseButton(MouseButtonKind button) =>
         SendMouseButton(button, true) + SendMouseButton(button, false);
 
+    /// <summary>
+    /// Escape tippen – aber nur, wenn keine Zusatztaste gehalten wird (Strg+Esc öffnet das Startmenü, Alt+Esc wechselt
+    /// das Fenster). false = nichts gesendet.
+    /// </summary>
+    public static bool TapEscape()
+    {
+        ReadOnlySpan<int> modifiers = [0x10, 0x11, 0x12, 0x5B, 0x5C]; // Shift, Strg, Alt, Win links/rechts
+        foreach (var vk in modifiers)
+            if ((Win32.GetAsyncKeyState(vk) & 0x8000) != 0) return false;
+        return SendSpan([Key(0x1B, true, false, IntPtr.Zero), Key(0x1B, false, false, IntPtr.Zero)]) == 2;
+    }
+
     /// <summary>Lässt physisch gehaltene Zusatztasten los (verhindert z.B. Strg+Emoji statt Emoji).</summary>
     public static int ReleaseHeldModifiers()
     {

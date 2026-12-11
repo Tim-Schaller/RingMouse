@@ -166,7 +166,8 @@ in Profilen unter „Doppelklick + Halten in diesem Profil“). Praktisch für e
 - Das Zeitfenster ist die Windows-Doppelklickgeschwindigkeit; `general.doubleClickMs` (150–1500) überschreibt sie.
 - In einem Profil schaltet *Aus (normaler Doppelklick)* (`"native"`) die Geste für diese App ab.
 - Nebenwirkung: Der erste Klick passiert wirklich – ein Mittelklick auf einen Link öffnet ihn im neuen Tab, auf einem
-  Browser-Tab schließt er den Tab, auf einer leeren Seitenfläche startet er das automatische Scrollen.
+  Browser-Tab schließt er den Tab. Startet er das automatische Scrollen (Scroll-Kompass in Browser und Office), erkennt
+  RingMouse den geänderten Mauszeiger und beendet das Scrollen beim zweiten Drücken mit Escape.
 
 ## Konfiguration
 

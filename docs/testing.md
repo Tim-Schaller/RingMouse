@@ -36,6 +36,7 @@ $env:RINGMOUSE_HOME = "$env:TEMP\RingMouse-Test"; & ".\RingMouse.exe"; Remove-It
 | 21 | Middle-double-click and release right away | The ring stays open (hybrid), clicking a segment runs it |
 | 22 | Single middle click on a link; two quick middle clicks on two *different* links | Each opens in a new tab immediately; the ring does **not** open (pointer moved) |
 | 23 | Profile for `notepad.exe` with *Double-click + hold in this profile* → middle = *Off (normal double-click)* | In Notepad the gesture does nothing special, elsewhere the ring opens |
+| 24 | In Chrome/Edge/Firefox: middle-double-click and hold over an empty page area (not a link), move the pointer to a segment | The ring opens, the page does **not** keep scrolling; the log shows `Autoscroll suspected in …` |
 
 The log is in `%APPDATA%\RingMouse\logs\ringmouse-*.log`. For problems, enable the **raw HID++ log** in the tray menu and
 look at `hidpp-*.log`.

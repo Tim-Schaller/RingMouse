@@ -161,7 +161,8 @@ profiles under "Double-click + hold in this profile"). Handy for a mouse without
 - The time window is the Windows double-click speed; `general.doubleClickMs` (150–1500) overrides it.
 - In a profile, *Off (normal double-click)* (`"native"`) turns the gesture off for that app.
 - Side effect: the first click really happens – a middle click on a link opens it in a new tab, on a browser tab it
-  closes the tab, on an empty page area it starts auto-scrolling.
+  closes the tab. If it starts auto-scrolling (scroll compass in browsers and Office), RingMouse notices the changed
+  pointer and ends auto-scrolling with Escape when the second press arrives.
 
 ## Configuration
 

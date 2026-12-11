@@ -15,6 +15,15 @@ internal static unsafe partial class Win32
     }
 
     [StructLayout(LayoutKind.Sequential)]
+    internal struct CURSORINFO
+    {
+        public int cbSize;
+        public uint flags;
+        public IntPtr hCursor;
+        public POINT ptScreenPos;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
     internal struct RECT
     {
         public int Left, Top, Right, Bottom;
@@ -250,6 +259,13 @@ internal static unsafe partial class Win32
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     internal static partial bool SetCursorPos(int x, int y);
+
+    [LibraryImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool GetCursorInfo(ref CURSORINFO pci);
+
+    [LibraryImport("user32.dll", EntryPoint = "LoadCursorW")]
+    internal static partial IntPtr LoadCursor(IntPtr hInstance, IntPtr lpCursorName);
 
     [LibraryImport("user32.dll")]
     internal static partial IntPtr MonitorFromPoint(POINT pt, uint dwFlags);
