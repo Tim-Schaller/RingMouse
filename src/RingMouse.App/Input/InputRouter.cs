@@ -119,7 +119,7 @@ internal sealed class InputRouter
                 Passthrough(e);
                 break;
             case OpenRingAction open:
-                _ring.RequestOpen(open.Ring, e, foreground, profile);
+                _ring.RequestOpen(open.Ring, e, foreground, profile, holdOnly: doubleClick);
                 break;
             case MouseAction mouse:
                 InputInjector.SendMouseButton(mouse.Button, true);

@@ -62,6 +62,15 @@ internal sealed class RingController
     private long _lastRawMs;
     private DispatcherTimer? _hookReleaseTimer;
 
+    /// <summary>
+    /// "Doppelklick + Halten" zeigt den Ring erst, wenn die Taste so lange gehalten wird – ein normaler Doppelklick
+    /// (zweites Drücken typisch 60–140 ms) lässt ihn so gar nicht erst aufblitzen.
+    /// </summary>
+    private const int HoldOnlyShowDelayMs = 180;
+
+    // Generation eines verzögerten Halten-Rings, der noch nicht sichtbar ist (nur UI-Thread; 0 = keiner).
+    private int _pendingHold;
+
     public RingController(Dispatcher dispatcher, HookCoordinator hooks, ActionExecutor actions, ILogger log, RingMouseConfig config)
     {
         _dispatcher = dispatcher;
@@ -148,7 +157,13 @@ internal sealed class RingController
         return true;
     }
 
-    public void RequestOpen(string ringName, ButtonEvent e, ForegroundWindowInfo target, ResolvedProfile profile)
+    /// <param name="holdOnly">
+    /// true = nur Halten-Modus, egal was "ring.mode" sagt: kurzes Loslassen schließt den Ring wieder.
+    /// Für "Doppelklick + Halten" – ein gewöhnlicher Doppelklick soll keinen Ring offen stehen lassen.
+    /// </param>
+    /// Außerdem erscheint der Ring dann erst nach <see cref="HoldOnlyShowDelayMs"/>; die Ringmitte ist trotzdem die Stelle
+    /// des Drückens, eine Bewegung in der Wartezeit zählt also schon als Richtung.
+    public void RequestOpen(string ringName, ButtonEvent e, ForegroundWindowInfo target, ResolvedProfile profile, bool holdOnly = false)
     {
         int generation;
         lock (_triggerLock)
@@ -159,11 +174,50 @@ internal sealed class RingController
         }
         Interlocked.Exchange(ref _rawDx, 0);
         Interlocked.Exchange(ref _rawDy, 0);
-        _dispatcher.BeginInvoke(DispatcherPriority.Send, () => Open(ringName, e, target, profile, generation));
+        if (!holdOnly)
+        {
+            _dispatcher.BeginInvoke(DispatcherPriority.Send, () => Open(ringName, e, target, profile, generation, holdOnly: false, origin: null));
+            return;
+        }
+
+        var origin = Monitors.CursorPosition();
+        _dispatcher.BeginInvoke(DispatcherPriority.Send, () =>
+        {
+            _pendingHold = generation;
+            var timer = new DispatcherTimer(DispatcherPriority.Send, _dispatcher) { Interval = TimeSpan.FromMilliseconds(HoldOnlyShowDelayMs) };
+            timer.Tick += (_, _) =>
+            {
+                timer.Stop();
+                if (_pendingHold != generation) return; // vorher losgelassen oder abgebrochen
+                _pendingHold = 0;
+                Open(ringName, e, target, profile, generation, holdOnly: true, origin);
+            };
+            timer.Start();
+        });
     }
 
     public void RequestCancel() =>
-        _dispatcher.BeginInvoke(DispatcherPriority.Send, () => Apply(_interaction.Cancel(RingCloseReason.Superseded)));
+        _dispatcher.BeginInvoke(DispatcherPriority.Send, () =>
+        {
+            DropPendingHold();
+            Apply(_interaction.Cancel(RingCloseReason.Superseded));
+        });
+
+    /// <summary>Verzögerten Halten-Ring verwerfen, bevor er sichtbar wurde (UI-Thread).</summary>
+    private void DropPendingHold()
+    {
+        if (_pendingHold == 0) return;
+        lock (_triggerLock)
+        {
+            if (_requestedOpen == _pendingHold)
+            {
+                _shownOpen = _pendingHold;
+                _active = false;
+                _trigger = 0;
+            }
+        }
+        _pendingHold = 0;
+    }
 
     public void OnRawXY(RawXYEvent e)
     {
@@ -174,7 +228,8 @@ internal sealed class RingController
 
     // ------------------------------------------------------------------ UI-Thread
 
-    private void Open(string ringName, ButtonEvent e, ForegroundWindowInfo target, ResolvedProfile profile, int generation)
+    private void Open(string ringName, ButtonEvent e, ForegroundWindowInfo target, ResolvedProfile profile, int generation, bool holdOnly,
+        (int X, int Y)? origin)
     {
         if (_interaction.IsOpen) CloseRing(restoreCursor: false);
         lock (_triggerLock)
@@ -186,7 +241,7 @@ internal sealed class RingController
         _shownOpen = generation;
         _target = target;
 
-        var cursor = Monitors.CursorPosition();
+        var cursor = origin ?? Monitors.CursorPosition();
         _originalCursor = cursor;
         var monitor = Monitors.FromPoint(cursor.X, cursor.Y);
         _scale = monitor.Scale;
@@ -200,7 +255,8 @@ internal sealed class RingController
             _log.LogWarning("Admin window {Process} in the foreground: RingMouse cannot capture clicks/Esc there (UIPI) – the ring only works in hold mode", name);
 
         _interaction = new RingInteraction(profile.Ring);
-        var options = new RingInteractionOptions(_config.Ring.Mode, _config.Ring.Deadzone, _config.Ring.Radius,
+        var mode = holdOnly ? RingMode.Hold : _config.Ring.Mode;
+        var options = new RingInteractionOptions(mode, _config.Ring.Deadzone, _config.Ring.Radius,
             _config.Ring.TapThresholdMs, tapCapturable, _config.Ring.AutoCloseSeconds * 1000,
             SubmenuPushRadius: _config.Ring.SubmenuPush ? _config.Ring.Radius * RingInteractionOptions.SubmenuPushFactor : 0);
         if (_interaction.Open(ringName, e.ControlId, NowMs, options) is not RingCommand.Show show)
@@ -228,7 +284,7 @@ internal sealed class RingController
             CompositionTarget.Rendering += OnRendering;
             _renderingHooked = true;
         }
-        _log.LogDebug("Ring \"{Ring}\" opened for {Process} (profile {Profile}, mode {Mode})", ringName, target.ProcessName, profile.Name, _config.Ring.Mode);
+        _log.LogDebug("Ring \"{Ring}\" opened for {Process} (profile {Profile}, mode {Mode})", ringName, target.ProcessName, profile.Name, mode);
     }
 
     private void OnRendering(object? sender, EventArgs e)
@@ -326,6 +382,13 @@ internal sealed class RingController
 
     private void OnTrigger(ButtonEvent e)
     {
+        if (!e.IsDown && _pendingHold != 0)
+        {
+            // Losgelassen, bevor der Halten-Ring sichtbar wurde: ein normaler Doppelklick, kein Ring.
+            DropPendingHold();
+            _log.LogDebug("Double-click + hold released before the ring was shown – no ring");
+            return;
+        }
         if (!_interaction.IsOpen) return;
         var now = NowMs;
         UpdatePointer(now);

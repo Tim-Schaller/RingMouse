@@ -153,8 +153,8 @@ profiles under "Double-click + hold in this profile"). Handy for a mouse without
 
 - **First click:** keeps its normal function and reaches the app right away (no delay).
 - **Second press** within the Windows double-click time (and about the same spot): triggers the action and is *not* passed
-  on to the app. With **Open ring** it behaves like the ring button – keep holding, choose a direction, release; or
-  release right away and click a segment (hybrid mode).
+  on to the app. With **Open ring** keep holding, choose a direction, release. The ring always works in hold mode here
+  and only appears once the button has been held for a moment, so a plain double-click does not show a ring at all.
 - **Middle, back and forward** work with **any mouse** (Logitech or not), detected via the Windows mouse hook. Other
   Logitech buttons also need a single-click assignment so that they are diverted.
 - Without a raw-XY button the ring follows the mouse pointer.

@@ -33,7 +33,7 @@ $env:RINGMOUSE_HOME = "$env:TEMP\RingMouse-Test"; & ".\RingMouse.exe"; Remove-It
 | 18 | With Logi Options+ installed: *Import from Logi Options+ …* (or the button in the first-run setup) | The Options+ ring with its folders appears; unsupported actions are listed in the report; `--import-report <file>` shows the same |
 | 19 | Settings → Buttons → `0x0052 Middle Button` → *Double-click + hold* = *Open ring*; then middle-double-click and keep holding over an empty desktop area, choose a direction, release | The ring opens on the second press, the action runs on release; the log shows `double-click + hold [0x0052]` |
 | 20 | Same with a **non-Logitech mouse** (or with the Logitech mouse whose middle button is not diverted) | Works the same; the ring follows the pointer (no Raw-XY) |
-| 21 | Middle-double-click and release right away | The ring stays open (hybrid), clicking a segment runs it |
+| 21 | Middle-double-click and release right away (plain double-click) | No ring appears at all, nothing runs – also with `"mode": "Hybrid"` |
 | 22 | Single middle click on a link; two quick middle clicks on two *different* links | Each opens in a new tab immediately; the ring does **not** open (pointer moved) |
 | 23 | Profile for `notepad.exe` with *Double-click + hold in this profile* → middle = *Off (normal double-click)* | In Notepad the gesture does nothing special, elsewhere the ring opens |
 | 24 | In Chrome/Edge/Firefox: middle-double-click and hold over an empty page area (not a link), move the pointer to a segment | The ring opens, the page does **not** keep scrolling; the log shows `Autoscroll suspected in …` |

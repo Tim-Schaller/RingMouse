@@ -158,8 +158,9 @@ in Profilen unter „Doppelklick + Halten in diesem Profil“). Praktisch für e
 
 - **Erster Klick:** behält seine normale Funktion und kommt sofort bei der App an (keine Verzögerung).
 - **Zweites Drücken** innerhalb der Windows-Doppelklickzeit (und etwa an derselben Stelle): löst die Aktion aus und wird
-  *nicht* an die App weitergegeben. Bei **Ring öffnen** verhält es sich wie die Ring-Taste – gedrückt halten, Richtung
-  wählen, loslassen; oder gleich loslassen und ein Segment anklicken (Hybrid-Modus).
+  *nicht* an die App weitergegeben. Bei **Ring öffnen** gedrückt halten, Richtung wählen, loslassen. Der Ring arbeitet
+  hier immer im Halten-Modus und erscheint erst, wenn die Taste einen Moment gehalten wird – ein normaler Doppelklick
+  zeigt also gar keinen Ring.
 - **Mitte, Zurück und Vor** funktionieren mit **jeder Maus** (Logitech oder nicht), erkannt über den Windows-Maus-Hook.
   Andere Logitech-Tasten brauchen zusätzlich eine Einzelklick-Belegung, damit sie umgeleitet werden.
 - Ohne Raw-XY-Taste folgt der Ring dem Mauszeiger.

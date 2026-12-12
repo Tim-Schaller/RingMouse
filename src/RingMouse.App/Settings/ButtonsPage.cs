@@ -195,11 +195,11 @@ internal sealed class ButtonsPage : UserControl
         _editor.Children.Add(Form.Group(L("Double-click + hold", "Doppelklick + Halten"), BindingEditor(_ctx.Config.DoubleClickHold, cid, ActionContext.DoubleClick),
             Form.Hint(control.AnyMouse
                 ? L("The first click keeps its normal function, the second press (within the double-click time) triggers the action and " +
-                    "is not passed on. With “Open ring”: keep holding, choose a direction, release – or release right away and click a segment. " +
+                    "is not passed on. With “Open ring”: keep holding, choose a direction, release (a plain double-click does not leave the ring open). " +
                     "Works with any mouse.",
                     "Der erste Klick behält seine normale Funktion, das zweite Drücken (innerhalb der Doppelklickzeit) löst die Aktion aus " +
-                    "und wird nicht weitergegeben. Bei „Ring öffnen“: gedrückt halten, Richtung wählen, loslassen – oder gleich loslassen " +
-                    "und ein Segment anklicken. Funktioniert mit jeder Maus.")
+                    "und wird nicht weitergegeben. Bei „Ring öffnen“: gedrückt halten, Richtung wählen, loslassen " +
+                    "(ein normaler Doppelklick lässt keinen Ring offen). Funktioniert mit jeder Maus.")
                 : L("The first click does the single-click function, the second press (within the double-click time) triggers this action. " +
                     "Needs a single-click assignment so that the button is diverted.",
                     "Der erste Klick macht die Einzelklick-Funktion, das zweite Drücken (innerhalb der Doppelklickzeit) löst diese Aktion aus. " +
