@@ -6,7 +6,7 @@ Der **Actions Ring** von Logi Options+ als kleine eigenständige App für Window
 dazugehören: **Akku-Anzeige** im Tray mit Warnungen, **DPI**, Belegung weiterer Tasten und **App-Profile** für
 Logitech-Mäuse. RingMouse übernimmt nur diese Mausfunktionen; alles andere von Options+ (Tastaturen, Webcams, Flow,
 Smart Actions, Beleuchtung, Firmware-Updates …) gehört nicht dazu. Kein Treiber, keine Adminrechte, **keine
-Telemetrie, keine Netzwerkzugriffe**.
+Telemetrie**. Einzige Netzwerkverbindung ist die Update-Prüfung auf GitHub.
 
 🇬🇧 [English version](README.md)
 

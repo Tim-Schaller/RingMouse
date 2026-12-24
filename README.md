@@ -5,8 +5,8 @@
 The **Actions Ring** of Logi Options+ as a small standalone app for Windows 11 – plus the mouse functions that go with
 it: the **battery level** in the tray with warnings, **DPI**, assignments for further buttons and **per-app profiles**
 for Logitech mice. RingMouse covers only these mouse functions; everything else Options+ does (keyboards, webcams, Flow,
-Smart Actions, lighting, firmware updates …) is not part of it. No driver, no admin rights, **no telemetry, no network
-access**.
+Smart Actions, lighting, firmware updates …) is not part of it. No driver, no admin rights, **no telemetry**. The only
+network connection is the update check on GitHub.
 
 🇩🇪 [Deutsche Fassung](README.de.md)
 
